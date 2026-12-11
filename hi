@@ -1,329 +1,544 @@
-
-local Players = game:GetService("Players")
+--------------------------------------------------------------------
+-- Spectate Menu
+--------------------------------------------------------------------
+local Players          = game:GetService("Players")
+local RunService       = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
-local CoreGui = game:GetService("CoreGui")
+local TweenService     = game:GetService("TweenService")
+local StarterGui       = game:GetService("StarterGui")
+local CoreGui          = game:GetService("CoreGui")
 
-local player = Players.LocalPlayer
-local camera = workspace.CurrentCamera
+local plr = Players.LocalPlayer
 
--- Remove existing GUI
-local oldGui = CoreGui:FindFirstChild("SpectateGuiHub")
-if oldGui then
-    oldGui:Destroy()
-end
-
--- Create ScreenGui
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "SpectateGuiHub"
-screenGui.ResetOnSpawn = false
-screenGui.Parent = CoreGui
-
--- Main Window
-local mainFrame = Instance.new("Frame")
-mainFrame.Name = "MainFrame"
-mainFrame.Size = UDim2.new(0, 240, 0, 215)
-mainFrame.Position = UDim2.new(0.5, -120, 0.4, -107)
-mainFrame.BackgroundColor3 = Color3.fromRGB(36, 36, 37)
-mainFrame.BorderSizePixel = 0
-mainFrame.Active = true
-mainFrame.Parent = screenGui
-
-local frameCorner = Instance.new("UICorner")
-frameCorner.CornerRadius = UDim.new(0, 8)
-frameCorner.Parent = mainFrame
-
--- Title
-local titleLabel = Instance.new("TextLabel")
-titleLabel.Name = "TitleLabel"
-titleLabel.Size = UDim2.new(1, 0, 0, 30)
-titleLabel.BackgroundColor3 = Color3.fromRGB(46, 46, 47)
-titleLabel.BorderSizePixel = 0
-titleLabel.Text = "  Spectate Menu"
-titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-titleLabel.TextSize = 14
-titleLabel.Font = Enum.Font.SourceSansBold
-titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-titleLabel.Parent = mainFrame
-
-local titleCorner = Instance.new("UICorner")
-titleCorner.CornerRadius = UDim.new(0, 8)
-titleCorner.Parent = titleLabel
-
--- Player Name Input
-local nameBox = Instance.new("TextBox")
-nameBox.Name = "NameBox"
-nameBox.Size = UDim2.new(1, -20, 0, 28)
-nameBox.Position = UDim2.new(0, 10, 0, 38)
-nameBox.BackgroundColor3 = Color3.fromRGB(56, 56, 57)
-nameBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-nameBox.PlaceholderText = "Type player name..."
-nameBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
-nameBox.TextSize = 14
-nameBox.Font = Enum.Font.SourceSans
-nameBox.ClearTextOnFocus = true
-nameBox.Parent = mainFrame
-
-local boxCorner = Instance.new("UICorner")
-boxCorner.CornerRadius = UDim.new(0, 6)
-boxCorner.Parent = nameBox
-
--- Button Helper
-local function createButton(name, text, y, height, color)
-    local button = Instance.new("TextButton")
-    button.Name = name
-    button.Size = UDim2.new(1, -20, 0, height)
-    button.Position = UDim2.new(0, 10, 0, y)
-    button.BackgroundColor3 = color
-    button.BorderSizePixel = 0
-    button.TextColor3 = Color3.fromRGB(255, 255, 255)
-    button.TextSize = 14
-    button.Font = Enum.Font.SourceSansBold
-    button.Text = text
-    button.Parent = mainFrame
-
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 6)
-    corner.Parent = button
-
-    return button
-end
-
-local spectateButton = createButton(
-    "SpectateButton",
-    "Spectate Name",
-    71,
-    28,
-    Color3.fromRGB(60, 120, 200)
-)
-
-local nextButton = createButton(
-    "NextButton",
-    "Next Player",
-    104,
-    28,
-    Color3.fromRGB(56, 56, 57)
-)
-
--- Target Label
-local targetLabel = Instance.new("TextLabel")
-targetLabel.Name = "TargetLabel"
-targetLabel.Size = UDim2.new(1, -20, 0, 20)
-targetLabel.Position = UDim2.new(0, 10, 0, 137)
-targetLabel.BackgroundTransparency = 1
-targetLabel.Text = "Spectating: None"
-targetLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
-targetLabel.TextSize = 13
-targetLabel.Font = Enum.Font.SourceSans
-targetLabel.TextXAlignment = Enum.TextXAlignment.Center
-targetLabel.Parent = mainFrame
-
-local stopButton = createButton(
-    "StopButton",
-    "Stop Spectating",
-    165,
-    32,
-    Color3.fromRGB(210, 50, 50)
-)
-
--- Spectate State
-local spectatingPlayer = nil
-local currentIndex = 0
-
-local function getFilteredPlayers()
-    local list = {}
-
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= player then
-            table.insert(list, p)
+-- Clean up any existing GUI if re-executing
+pcall(function()
+    for _, parent in ipairs({CoreGui, plr:FindFirstChild("PlayerGui")}) do
+        for _, name in ipairs({"SpectateGuiHub", "SpectateMenu"}) do
+            local g = parent and parent:FindFirstChild(name)
+            if g then g:Destroy() end
         end
     end
+end)
 
+--------------------------------------------------------------------
+-- Theme
+--------------------------------------------------------------------
+local T = {
+    Bg      = Color3.fromRGB(36, 36, 37),
+    Panel   = Color3.fromRGB(46, 46, 47),
+    Item    = Color3.fromRGB(56, 56, 57),
+    ItemHov = Color3.fromRGB(68, 68, 70),
+    ItemSel = Color3.fromRGB(60, 120, 200),
+    Accent  = Color3.fromRGB(60, 120, 200),
+    Accent2 = Color3.fromRGB(60, 120, 200),
+    Text    = Color3.fromRGB(255, 255, 255),
+    SubText = Color3.fromRGB(150, 150, 150),
+    Red     = Color3.fromRGB(210, 50, 50),
+    Green   = Color3.fromRGB(0, 230, 130),
+    Orange  = Color3.fromRGB(255, 170, 40),
+}
+
+--------------------------------------------------------------------
+-- Helpers
+--------------------------------------------------------------------
+local function tween(obj, props, t, style)
+    local tw = TweenService:Create(obj, TweenInfo.new(t or 0.15, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
+    tw:Play(); return tw
+end
+
+local function new(class, props, children)
+    local o = Instance.new(class)
+    for k, v in pairs(props or {}) do if k ~= "Parent" then o[k] = v end end
+    for _, c in ipairs(children or {}) do c.Parent = o end
+    if props and props.Parent then o.Parent = props.Parent end
+    return o
+end
+
+local function corner(r) return new("UICorner", { CornerRadius = UDim.new(0, r) }) end
+local function round() return new("UICorner", { CornerRadius = UDim.new(1, 0) }) end
+local function pad(n) return new("UIPadding", { PaddingLeft = UDim.new(0,n), PaddingRight = UDim.new(0,n), PaddingTop = UDim.new(0,n), PaddingBottom = UDim.new(0,n) }) end
+
+local function hoverable(btn, normal, hover)
+    btn.AutoButtonColor = false
+    btn:SetAttribute("Base", normal)
+    local scale = new("UIScale", { Parent = btn })
+    btn.MouseEnter:Connect(function() tween(btn, { BackgroundColor3 = hover }) end)
+    btn.MouseLeave:Connect(function()
+        tween(btn, { BackgroundColor3 = btn:GetAttribute("Base") or normal })
+        tween(scale, { Scale = 1 }, 0.12)
+    end)
+    btn.MouseButton1Down:Connect(function() tween(scale, { Scale = 0.95 }, 0.08) end)
+    btn.MouseButton1Up:Connect(function() tween(scale, { Scale = 1 }, 0.12) end)
+end
+
+local function notify(text)
+    pcall(function()
+        StarterGui:SetCore("SendNotification", { Title = "Spectate Menu", Text = text, Duration = 2.5 })
+    end)
+end
+
+local function thumb(userId)
+    return "rbxthumb://type=AvatarHeadShot&id="..userId.."&w=48&h=48"
+end
+
+--------------------------------------------------------------------
+-- ScreenGui
+--------------------------------------------------------------------
+local ScreenGui = new("ScreenGui", {
+    Name = "SpectateMenu", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 999998,
+})
+pcall(function() ScreenGui.Parent = CoreGui end)
+if not ScreenGui.Parent then ScreenGui.Parent = plr:WaitForChild("PlayerGui") end
+
+--------------------------------------------------------------------
+-- Toggle (floating) button
+--------------------------------------------------------------------
+local ToggleBtn = new("TextButton", {
+    Size = UDim2.new(0,54,0,54), Position = UDim2.new(0,15,0.5,40),
+    BackgroundColor3 = T.Bg, Text = "👁", TextSize = 26, Font = Enum.Font.SourceSansBold,
+    TextColor3 = T.Accent, BorderSizePixel = 0, Parent = ScreenGui,
+}, { round() })
+local toggleStroke = new("UIStroke", { Color = Color3.new(1,1,1), Thickness = 2.5, Parent = ToggleBtn })
+new("UIGradient", { Color = ColorSequence.new(T.Accent, T.Accent2), Rotation = 45, Parent = toggleStroke })
+hoverable(ToggleBtn, T.Bg, T.Panel)
+local ToggleDot = new("Frame", {
+    Size = UDim2.new(0,12,0,12), Position = UDim2.new(1,-12,0,0),
+    BackgroundColor3 = T.SubText, BorderSizePixel = 0, Parent = ToggleBtn,
+}, { round(), new("UIStroke", { Color = T.Bg, Thickness = 2 }) })
+
+--------------------------------------------------------------------
+-- Main window
+--------------------------------------------------------------------
+local FULL_SIZE = UDim2.new(0,280,0,460)
+local MainFrame = new("Frame", {
+    Size = FULL_SIZE, Position = UDim2.new(0.5,-140,0.5,-230),
+    BackgroundColor3 = T.Bg, BorderSizePixel = 0, Visible = false,
+    ClipsDescendants = true, Active = true, Parent = ScreenGui,
+}, { corner(8) })
+local MainScale = new("UIScale", { Parent = MainFrame })
+
+-- Cursor fix: frees/shows the mouse while the menu is open
+new("TextButton", { Size = UDim2.new(0,0,0,0), BackgroundTransparency = 1, Text = "", Modal = true, Parent = MainFrame })
+
+-- Title bar
+local TitleBar = new("Frame", {
+    Size = UDim2.new(1,0,0,48), BackgroundColor3 = T.Panel, BorderSizePixel = 0, Parent = MainFrame,
+}, { corner(8) })
+new("Frame", { Size = UDim2.new(1,0,0,8), Position = UDim2.new(0,0,1,-8), BackgroundColor3 = T.Panel, BorderSizePixel = 0, Parent = TitleBar })
+new("Frame", { Size = UDim2.new(1,0,0,2), Position = UDim2.new(0,0,1,0), BackgroundColor3 = Color3.new(1,1,1), BorderSizePixel = 0, Parent = TitleBar },
+    { new("UIGradient", { Color = ColorSequence.new(T.Accent, T.Accent2) }) })
+new("TextLabel", {
+    Size = UDim2.new(0,30,0,30), Position = UDim2.new(0,10,0,9), BackgroundTransparency = 1,
+    Text = "👁", TextSize = 22, Font = Enum.Font.SourceSansBold, Parent = TitleBar,
+})
+local TitleText = new("TextLabel", {
+    Size = UDim2.new(1,-120,1,0), Position = UDim2.new(0,44,0,0), BackgroundTransparency = 1,
+    Text = "Spectate Menu", TextColor3 = Color3.new(1,1,1), TextSize = 19, Font = Enum.Font.SourceSansBold,
+    TextXAlignment = Enum.TextXAlignment.Left, Parent = TitleBar,
+})
+
+local function titleButton(text, xOff, hoverColor)
+    local b = new("TextButton", {
+        Size = UDim2.new(0,28,0,28), Position = UDim2.new(1,xOff,0,10),
+        BackgroundColor3 = T.Item, Text = text, TextColor3 = T.Text, TextSize = 18,
+        Font = Enum.Font.SourceSansBold, BorderSizePixel = 0, Parent = TitleBar,
+    }, { corner(8) })
+    hoverable(b, T.Item, hoverColor)
+    return b
+end
+local MinBtn   = titleButton("–", -70, T.ItemHov)
+local CloseBtn = titleButton("×", -38, T.Red)
+
+local Content = new("Frame", {
+    Size = UDim2.new(1,0,1,-50), Position = UDim2.new(0,0,0,50), BackgroundTransparency = 1, Parent = MainFrame,
+}, { pad(10) })
+
+local function sectionLabel(text, y)
+    return new("TextLabel", {
+        Size = UDim2.new(1,0,0,14), Position = UDim2.new(0,0,0,y), BackgroundTransparency = 1,
+        Text = text, TextColor3 = T.SubText, TextSize = 13, Font = Enum.Font.SourceSansBold,
+        TextXAlignment = Enum.TextXAlignment.Left, Parent = Content,
+    })
+end
+
+--------------------------------------------------------------------
+-- "Now spectating" card
+--------------------------------------------------------------------
+sectionLabel("NOW SPECTATING", 0)
+local NowCard = new("Frame", {
+    Size = UDim2.new(1,0,0,50), Position = UDim2.new(0,0,0,18),
+    BackgroundColor3 = T.Panel, BorderSizePixel = 0, Parent = Content,
+}, { corner(10) })
+local NowAvatar = new("ImageLabel", {
+    Size = UDim2.new(0,38,0,38), Position = UDim2.new(0,6,0.5,-19),
+    BackgroundColor3 = T.Item, BorderSizePixel = 0, Image = "", Parent = NowCard,
+}, { round() })
+local NowName = new("TextLabel", {
+    Size = UDim2.new(1,-110,0,18), Position = UDim2.new(0,52,0,8), BackgroundTransparency = 1,
+    Text = "Nobody", TextColor3 = T.Text, TextSize = 16, Font = Enum.Font.SourceSansBold,
+    TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = NowCard,
+})
+local NowSub = new("TextLabel", {
+    Size = UDim2.new(1,-110,0,14), Position = UDim2.new(0,52,0,27), BackgroundTransparency = 1,
+    Text = "Pick a player below", TextColor3 = T.SubText, TextSize = 13, Font = Enum.Font.SourceSans,
+    TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = NowCard,
+})
+
+local function arrowBtn(text, xOff)
+    local b = new("TextButton", {
+        Size = UDim2.new(0,24,0,32), Position = UDim2.new(1,xOff,0.5,-16),
+        BackgroundColor3 = T.Item, Text = text, TextColor3 = T.Accent, TextSize = 18,
+        Font = Enum.Font.SourceSansBold, BorderSizePixel = 0, Parent = NowCard,
+    }, { corner(7) })
+    hoverable(b, T.Item, T.ItemHov)
+    return b
+end
+local PrevBtn = arrowBtn("‹", -56)
+local NextBtn = arrowBtn("›", -28)
+
+--------------------------------------------------------------------
+-- Search
+--------------------------------------------------------------------
+sectionLabel("PLAYERS", 78)
+local CountLabel = new("TextLabel", {
+    Size = UDim2.new(0,80,0,14), Position = UDim2.new(1,-80,0,78), BackgroundTransparency = 1,
+    Text = "0 online", TextColor3 = T.SubText, TextSize = 13, Font = Enum.Font.SourceSans,
+    TextXAlignment = Enum.TextXAlignment.Right, Parent = Content,
+})
+
+local SearchHolder = new("Frame", {
+    Size = UDim2.new(1,0,0,34), Position = UDim2.new(0,0,0,96),
+    BackgroundColor3 = T.Panel, BorderSizePixel = 0, Parent = Content,
+}, { corner(9) })
+local searchStroke = new("UIStroke", { Color = T.Item, Thickness = 1, Parent = SearchHolder })
+new("TextLabel", { Size = UDim2.new(0,30,1,0), BackgroundTransparency = 1, Text = "🔍", TextSize = 16, Font = Enum.Font.SourceSans, Parent = SearchHolder })
+local SearchBox = new("TextBox", {
+    Size = UDim2.new(1,-62,1,0), Position = UDim2.new(0,30,0,0), BackgroundTransparency = 1,
+    PlaceholderText = "Search name or display name...", PlaceholderColor3 = T.SubText,
+    Text = "", TextColor3 = T.Text, TextSize = 15, Font = Enum.Font.SourceSans,
+    TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, Parent = SearchHolder,
+})
+local ClearBtn = new("TextButton", {
+    Size = UDim2.new(0,22,0,22), Position = UDim2.new(1,-28,0.5,-11),
+    BackgroundColor3 = T.Item, Text = "×", TextColor3 = T.SubText, TextSize = 18,
+    Font = Enum.Font.SourceSansBold, BorderSizePixel = 0, Visible = false, Parent = SearchHolder,
+}, { round() })
+hoverable(ClearBtn, T.Item, T.Red)
+ClearBtn.MouseButton1Click:Connect(function() SearchBox.Text = ""; SearchBox:ReleaseFocus() end)
+SearchBox.Focused:Connect(function() tween(searchStroke, { Color = T.Accent }) end)
+SearchBox.FocusLost:Connect(function() tween(searchStroke, { Color = T.Item }) end)
+
+--------------------------------------------------------------------
+-- Player list
+--------------------------------------------------------------------
+local PlayerList = new("ScrollingFrame", {
+    Size = UDim2.new(1,0,0,170), Position = UDim2.new(0,0,0,136),
+    BackgroundColor3 = T.Panel, BorderSizePixel = 0, ScrollBarThickness = 3,
+    ScrollBarImageColor3 = T.Item, CanvasSize = UDim2.new(0,0,0,0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = Content,
+}, { corner(9), new("UIListLayout", { Padding = UDim.new(0,4), SortOrder = Enum.SortOrder.LayoutOrder }), pad(4) })
+
+--------------------------------------------------------------------
+-- Stop button + status bar
+--------------------------------------------------------------------
+local StopBtn = new("TextButton", {
+    Size = UDim2.new(1,0,0,32), Position = UDim2.new(0,0,0,314),
+    BackgroundColor3 = T.Red, Text = "⏹  Stop Spectating", TextColor3 = Color3.new(1,1,1),
+    TextSize = 16, Font = Enum.Font.SourceSansBold, BorderSizePixel = 0, Parent = Content,
+}, { corner(9) })
+hoverable(StopBtn, T.Red, Color3.fromRGB(230,70,70))
+
+local StatusBar = new("Frame", {
+    Size = UDim2.new(1,0,0,24), Position = UDim2.new(1,0,1,-24), AnchorPoint = Vector2.new(1,0),
+    BackgroundColor3 = T.Panel, BorderSizePixel = 0, Parent = Content,
+}, { corner(7) })
+local StatusDot = new("Frame", {
+    Size = UDim2.new(0,8,0,8), Position = UDim2.new(0,9,0.5,-4),
+    BackgroundColor3 = T.SubText, BorderSizePixel = 0, Parent = StatusBar,
+}, { round() })
+local StatusLabel = new("TextLabel", {
+    Size = UDim2.new(1,-110,1,0), Position = UDim2.new(0,24,0,0), BackgroundTransparency = 1,
+    Text = "Ready", TextColor3 = T.Text, TextSize = 13, Font = Enum.Font.SourceSans,
+    TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = StatusBar,
+})
+new("TextLabel", {
+    Size = UDim2.new(0,90,1,0), Position = UDim2.new(1,-96,0,0), BackgroundTransparency = 1,
+    Text = "RCtrl • ← → • X", TextColor3 = T.SubText, TextSize = 12, Font = Enum.Font.SourceSans,
+    TextXAlignment = Enum.TextXAlignment.Right, Parent = StatusBar,
+})
+
+local lastStatus = ""
+local function setStatus(text, color)
+    if text == lastStatus then return end
+    lastStatus = text
+    StatusLabel.Text = text
+    tween(StatusDot, { BackgroundColor3 = color })
+    tween(ToggleDot, { BackgroundColor3 = color })
+end
+
+--------------------------------------------------------------------
+-- Cursor visibility while the GUI is open / hovered
+--------------------------------------------------------------------
+local hoveringGui = false
+for _, obj in ipairs({MainFrame, ToggleBtn}) do
+    obj.MouseEnter:Connect(function() hoveringGui = true end)
+    obj.MouseLeave:Connect(function() hoveringGui = false end)
+end
+
+--------------------------------------------------------------------
+-- Dragging
+--------------------------------------------------------------------
+local function setupDrag(frame, handle)
+    local dragging, dragInput, dragStart, startPos = false
+    handle.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            dragging = true; dragStart = i.Position; startPos = frame.Position
+            i.Changed:Connect(function() if i.UserInputState == Enum.UserInputState.End then dragging = false end end)
+        end
+    end)
+    handle.InputChanged:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then dragInput = i end
+    end)
+    UserInputService.InputChanged:Connect(function(i)
+        if i == dragInput and dragging then
+            local d = i.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset+d.X, startPos.Y.Scale, startPos.Y.Offset+d.Y)
+        end
+    end)
+end
+setupDrag(MainFrame, TitleBar)
+setupDrag(ToggleBtn, ToggleBtn)
+
+--------------------------------------------------------------------
+-- Spectate logic
+--------------------------------------------------------------------
+local spectating = nil
+
+local function others()
+    local list = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= plr then table.insert(list, p) end
+    end
+    table.sort(list, function(a, b) return a.DisplayName:lower() < b.DisplayName:lower() end)
     return list
 end
 
-local function findPlayer(input)
-    input = string.lower(input)
+local function setCameraTo(p)
+    local cam = workspace.CurrentCamera
+    local char = p and p.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if cam and hum then
+        cam.CameraType = Enum.CameraType.Custom
+        cam.CameraSubject = hum
+        return true
+    end
+    return false
+end
 
-    if input == "" then
-        return nil
+local updatePlayerList
+
+local function refreshNowCard()
+    if spectating then
+        NowAvatar.Image = thumb(spectating.UserId)
+        NowName.Text = spectating.DisplayName
+        NowSub.Text = "@"..spectating.Name
+    else
+        NowAvatar.Image = ""
+        NowName.Text = "Nobody"
+        NowSub.Text = "Pick a player below"
+    end
+end
+
+local function spectate(p)
+    if not p or p.Parent ~= Players then setStatus("Player not found", T.Red); return end
+    spectating = p
+    setCameraTo(p)
+    refreshNowCard()
+    setStatus("Spectating "..p.DisplayName, T.Green)
+    updatePlayerList()
+end
+
+local function stopSpectating(silent)
+    local was = spectating
+    spectating = nil
+    setCameraTo(plr)
+    refreshNowCard()
+    setStatus(was and "Stopped spectating" or "Ready", was and T.Red or T.SubText)
+    if was and not silent then notify("Back to your character") end
+    updatePlayerList()
+end
+
+local function cycle(dir)
+    local list = others()
+    if #list == 0 then setStatus("No other players", T.Orange); return end
+    local idx = 0
+    for i, p in ipairs(list) do if p == spectating then idx = i; break end end
+    idx += dir
+    if idx < 1 then idx = #list elseif idx > #list then idx = 1 end
+    spectate(list[idx])
+end
+
+--------------------------------------------------------------------
+-- Player list rendering (no outlines)
+--------------------------------------------------------------------
+function updatePlayerList()
+    for _, child in ipairs(PlayerList:GetChildren()) do
+        if child:IsA("GuiObject") then child:Destroy() end
     end
 
-    for _, p in ipairs(getFilteredPlayers()) do
-        local username = string.lower(p.Name)
-        local displayName = string.lower(p.DisplayName)
+    local all = others()
+    CountLabel.Text = #all.." online"
+    local query = SearchBox.Text:lower():match("^%s*(.-)%s*$"):gsub("^@", "")
 
-        if string.find(username, input, 1, true)
-        or string.find(displayName, input, 1, true) then
-            return p
+    local shown = 0
+    for i, p in ipairs(all) do
+        if query == "" or p.Name:lower():find(query,1,true) or p.DisplayName:lower():find(query,1,true) then
+            shown += 1
+            local isOn = (p == spectating)
+            local base = isOn and T.ItemSel or T.Item
+            local row = new("TextButton", {
+                Size = UDim2.new(1,0,0,40), BackgroundColor3 = base, Text = "",
+                BorderSizePixel = 0, LayoutOrder = i, Parent = PlayerList,
+            }, { corner(8) })
+            hoverable(row, base, isOn and T.ItemSel:Lerp(Color3.new(1,1,1), 0.08) or T.ItemHov)
+
+            new("ImageLabel", {
+                Size = UDim2.new(0,32,0,32), Position = UDim2.new(0,4,0.5,-16),
+                BackgroundColor3 = T.Panel, BorderSizePixel = 0, Image = thumb(p.UserId), Parent = row,
+            }, { round() })
+            new("TextLabel", {
+                Size = UDim2.new(1,-80,0,16), Position = UDim2.new(0,42,0,5), BackgroundTransparency = 1,
+                Text = p.DisplayName, TextColor3 = T.Text, TextSize = 15, Font = Enum.Font.SourceSansBold,
+                TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = row,
+            })
+            new("TextLabel", {
+                Size = UDim2.new(1,-80,0,14), Position = UDim2.new(0,42,0,21), BackgroundTransparency = 1,
+                Text = "@"..p.Name, TextColor3 = T.SubText, TextSize = 13, Font = Enum.Font.SourceSans,
+                TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = row,
+            })
+            new("TextLabel", {
+                Size = UDim2.new(0,30,1,0), Position = UDim2.new(1,-32,0,0), BackgroundTransparency = 1,
+                Text = isOn and "👁" or "›", TextColor3 = T.SubText, TextSize = isOn and 15 or 18,
+                Font = Enum.Font.SourceSansBold, Parent = row,
+            })
+
+            row.MouseButton1Click:Connect(function()
+                if p == spectating then stopSpectating() else spectate(p) end
+            end)
         end
     end
 
-    return nil
-end
-
-local function updateSpectate(target)
-    if not target then
-        targetLabel.Text = "Player not found"
-        return
-    end
-
-    spectatingPlayer = target
-    targetLabel.Text = "Spectating: " .. target.Name
-
-    local character = target.Character
-    local humanoid = character
-        and character:FindFirstChildOfClass("Humanoid")
-
-    if humanoid then
-        camera = workspace.CurrentCamera
-        camera.CameraType = Enum.CameraType.Custom
-        camera.CameraSubject = humanoid
-    end
-
-    local filtered = getFilteredPlayers()
-
-    for i, p in ipairs(filtered) do
-        if p == target then
-            currentIndex = i
-            break
-        end
+    if shown == 0 then
+        new("TextLabel", {
+            Size = UDim2.new(1,0,0,40), BackgroundTransparency = 1,
+            Text = (#all == 0) and "No other players in this server" or "No players match \""..query.."\"",
+            TextColor3 = T.SubText, TextSize = 14, Font = Enum.Font.SourceSans, Parent = PlayerList,
+        })
     end
 end
 
-local function stopSpectating()
-    spectatingPlayer = nil
-    currentIndex = 0
-
-    targetLabel.Text = "Spectating: None"
-    nameBox.Text = ""
-
-    local character = player.Character
-    local humanoid = character
-        and character:FindFirstChildOfClass("Humanoid")
-
-    if humanoid then
-        camera = workspace.CurrentCamera
-        camera.CameraType = Enum.CameraType.Custom
-        camera.CameraSubject = humanoid
+SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+    ClearBtn.Visible = SearchBox.Text ~= ""
+    updatePlayerList()
+end)
+SearchBox.FocusLost:Connect(function(enter)
+    if not enter then return end
+    local q = SearchBox.Text:lower():gsub("^@", "")
+    if q == "" then return end
+    for _, p in ipairs(others()) do
+        if p.Name:lower():find(q,1,true) or p.DisplayName:lower():find(q,1,true) then spectate(p); return end
     end
+    setStatus("Player not found", T.Red)
+end)
+
+--------------------------------------------------------------------
+-- Open / close / minimize
+--------------------------------------------------------------------
+local animating, minimized = false, false
+local function setMenu(open)
+    if animating or MainFrame.Visible == open then return end
+    animating = true
+    if open then
+        updatePlayerList()
+        MainFrame.Visible = true
+        MainScale.Scale = 0.85
+        tween(MainScale, { Scale = 1 }, 0.22, Enum.EasingStyle.Back)
+        ToggleBtn.Text = "✕"
+        task.wait(0.22)
+    else
+        tween(MainScale, { Scale = 0.85 }, 0.15).Completed:Wait()
+        MainFrame.Visible = false
+        MainScale.Scale = 1
+        ToggleBtn.Text = "👁"
+    end
+    animating = false
 end
 
--- Spectate Button
-spectateButton.MouseButton1Click:Connect(function()
-    if nameBox.Text ~= "" then
-        updateSpectate(findPlayer(nameBox.Text))
-    end
+MinBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    tween(MainFrame, { Size = minimized and UDim2.new(0,280,0,48) or FULL_SIZE }, 0.25, Enum.EasingStyle.Quart)
+    MinBtn.Text = minimized and "+" or "–"
 end)
 
--- Enter Key
-nameBox.FocusLost:Connect(function(enterPressed)
-    if enterPressed and nameBox.Text ~= "" then
-        updateSpectate(findPlayer(nameBox.Text))
+--------------------------------------------------------------------
+-- Wiring
+--------------------------------------------------------------------
+ToggleBtn.MouseButton1Click:Connect(function() setMenu(not MainFrame.Visible) end)
+CloseBtn.MouseButton1Click:Connect(function() setMenu(false) end)
+PrevBtn.MouseButton1Click:Connect(function() cycle(-1) end)
+NextBtn.MouseButton1Click:Connect(function() cycle(1) end)
+StopBtn.MouseButton1Click:Connect(function() stopSpectating() end)
+
+Players.PlayerAdded:Connect(function() task.defer(updatePlayerList) end)
+Players.PlayerRemoving:Connect(function(p)
+    if p == spectating then
+        notify(p.DisplayName.." left the game")
+        stopSpectating(true)
     end
+    task.defer(updatePlayerList)
 end)
 
--- Next Player
-nextButton.MouseButton1Click:Connect(function()
-    local filtered = getFilteredPlayers()
-
-    if #filtered == 0 then
-        targetLabel.Text = "No players available"
-        return
-    end
-
-    currentIndex += 1
-
-    if currentIndex > #filtered then
-        currentIndex = 1
-    end
-
-    updateSpectate(filtered[currentIndex])
-end)
-
--- Stop Button
-stopButton.MouseButton1Click:Connect(stopSpectating)
-
--- Keep Camera Following Target
-local renderConnection
-renderConnection = RunService.RenderStepped:Connect(function()
-    if not screenGui.Parent then
-        renderConnection:Disconnect()
-        return
-    end
-
-    if not spectatingPlayer then
-        return
-    end
-
-    if spectatingPlayer.Parent ~= Players then
+UserInputService.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if input.KeyCode == Enum.KeyCode.RightControl then
+        setMenu(not MainFrame.Visible)
+    elseif input.KeyCode == Enum.KeyCode.Right and spectating then
+        cycle(1)
+    elseif input.KeyCode == Enum.KeyCode.Left and spectating then
+        cycle(-1)
+    elseif input.KeyCode == Enum.KeyCode.X and spectating then
         stopSpectating()
-        return
-    end
-
-    local character = spectatingPlayer.Character
-    local humanoid = character
-        and character:FindFirstChildOfClass("Humanoid")
-
-    camera = workspace.CurrentCamera
-
-    if humanoid and camera
-    and camera.CameraSubject ~= humanoid then
-        camera.CameraType = Enum.CameraType.Custom
-        camera.CameraSubject = humanoid
     end
 end)
 
--- Dragging System
-local dragging = false
-local dragStart
-local startPos
-local dragInput
-
-local function updateDrag(input)
-    local delta = input.Position - dragStart
-
-    mainFrame.Position = UDim2.new(
-        startPos.X.Scale,
-        startPos.X.Offset + delta.X,
-        startPos.Y.Scale,
-        startPos.Y.Offset + delta.Y
-    )
-end
-
-titleLabel.Active = true
-
-titleLabel.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-
-        dragging = true
-        dragStart = input.Position
-        startPos = mainFrame.Position
-
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                dragging = false
+-- Keep the camera on the target (handles respawns) + cursor fix
+local renderConn
+renderConn = RunService.RenderStepped:Connect(function()
+    if not ScreenGui.Parent then renderConn:Disconnect(); return end
+    if (MainFrame.Visible or hoveringGui) and not UserInputService.MouseIconEnabled then
+        UserInputService.MouseIconEnabled = true
+    end
+    if spectating then
+        local cam = workspace.CurrentCamera
+        local hum = spectating.Character and spectating.Character:FindFirstChildOfClass("Humanoid")
+        if hum then
+            if cam and cam.CameraSubject ~= hum then
+                cam.CameraType = Enum.CameraType.Custom
+                cam.CameraSubject = hum
             end
-        end)
+            if hum.Health <= 0 then
+                setStatus(spectating.DisplayName.." died — waiting...", T.Orange)
+            else
+                setStatus("Spectating "..spectating.DisplayName, T.Green)
+            end
+        else
+            setStatus("Waiting for "..spectating.DisplayName.." to respawn...", T.Orange)
+        end
     end
 end)
 
-titleLabel.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseMovement
-    or input.UserInputType == Enum.UserInputType.Touch then
-        dragInput = input
-    end
-end)
-
-local dragConnection
-dragConnection = UserInputService.InputChanged:Connect(function(input)
-    if not screenGui.Parent then
-        dragConnection:Disconnect()
-        return
-    end
-
-    if dragging and input == dragInput then
-        updateDrag(input)
-    end
-end)
+updatePlayerList()
+setStatus("Ready", T.SubText)
+setMenu(true)
+notify("Loaded! Press RightControl or tap 👁")
+print("✅ Spectate Menu - Ready")
