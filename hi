@@ -229,10 +229,56 @@ SearchBox.Focused:Connect(function() tween(searchStroke, { Color = T.Accent }) e
 SearchBox.FocusLost:Connect(function() tween(searchStroke, { Color = T.Item }) end)
 
 --------------------------------------------------------------------
+-- All / Friends tabs
+--------------------------------------------------------------------
+local currentTab = "all"
+local TabRow = new("Frame", {
+    Size = UDim2.new(1,0,0,26), Position = UDim2.new(0,0,0,136),
+    BackgroundColor3 = T.Panel, BorderSizePixel = 0, Parent = Content,
+}, { corner(7) })
+local TabButtons = {}
+local updatePlayerListRef
+local function makeTab(id, text, i)
+    local b = new("TextButton", {
+        Size = UDim2.new(0.5,-3,1,-4), Position = UDim2.new((i-1)*0.5, (i == 1) and 2 or 1, 0, 2),
+        BackgroundColor3 = T.Panel, Text = text, TextColor3 = T.SubText, TextSize = 14,
+        Font = Enum.Font.SourceSansBold, BorderSizePixel = 0, AutoButtonColor = false, Parent = TabRow,
+    }, { corner(6) })
+    TabButtons[id] = b
+    b.MouseButton1Click:Connect(function()
+        currentTab = id
+        for tid, tb in pairs(TabButtons) do
+            local on = (tid == currentTab)
+            tween(tb, { BackgroundColor3 = on and T.Accent or T.Panel, TextColor3 = on and T.Text or T.SubText })
+        end
+        if updatePlayerListRef then updatePlayerListRef() end
+    end)
+end
+makeTab("all", "All", 1)
+makeTab("friends", "Friends", 2)
+TabButtons.all.BackgroundColor3 = T.Accent
+TabButtons.all.TextColor3 = T.Text
+
+-- Friend cache (IsFriendsWith yields, so check once per player in the background)
+local friendCache = {}
+local function checkFriend(p)
+    if p == plr or friendCache[p.UserId] ~= nil then return end
+    task.spawn(function()
+        local ok, isFriend = pcall(function() return plr:IsFriendsWith(p.UserId) end)
+        friendCache[p.UserId] = ok and isFriend or false
+        if friendCache[p.UserId] and currentTab == "friends" and updatePlayerListRef then
+            updatePlayerListRef()
+        end
+    end)
+end
+for _, p in ipairs(Players:GetPlayers()) do checkFriend(p) end
+Players.PlayerAdded:Connect(checkFriend)
+
+--------------------------------------------------------------------
 -- Player list
 --------------------------------------------------------------------
 local PlayerList = new("ScrollingFrame", {
-    Size = UDim2.new(1,0,0,170), Position = UDim2.new(0,0,0,136),
+    Size = UDim2.new(1,0,0,140), Position = UDim2.new(0,0,0,168),
     BackgroundColor3 = T.Panel, BorderSizePixel = 0, ScrollBarThickness = 3,
     ScrollBarImageColor3 = T.Item, CanvasSize = UDim2.new(0,0,0,0),
     AutomaticCanvasSize = Enum.AutomaticSize.Y, Parent = Content,
@@ -390,9 +436,15 @@ function updatePlayerList()
     CountLabel.Text = #all.." online"
     local query = SearchBox.Text:lower():match("^%s*(.-)%s*$"):gsub("^@", "")
 
+    local friendCount = 0
+    for _, p in ipairs(all) do if friendCache[p.UserId] then friendCount += 1 end end
+    TabButtons.friends.Text = "Friends ("..friendCount..")"
+    TabButtons.all.Text = "All ("..#all..")"
+
     local shown = 0
     for i, p in ipairs(all) do
-        if query == "" or p.Name:lower():find(query,1,true) or p.DisplayName:lower():find(query,1,true) then
+        local tabOk = (currentTab == "all") or friendCache[p.UserId] == true
+        if tabOk and (query == "" or p.Name:lower():find(query,1,true) or p.DisplayName:lower():find(query,1,true)) then
             shown += 1
             local isOn = (p == spectating)
             local base = isOn and T.ItemSel or T.Item
@@ -431,11 +483,15 @@ function updatePlayerList()
     if shown == 0 then
         new("TextLabel", {
             Size = UDim2.new(1,0,0,40), BackgroundTransparency = 1,
-            Text = (#all == 0) and "No other players in this server" or "No players match \""..query.."\"",
+            Text = (#all == 0) and "No other players in this server"
+                or (currentTab == "friends" and query == "") and "No friends in this server"
+                or "No players match \""..query.."\"",
             TextColor3 = T.SubText, TextSize = 14, Font = Enum.Font.SourceSans, Parent = PlayerList,
         })
     end
 end
+
+updatePlayerListRef = updatePlayerList
 
 SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
     ClearBtn.Visible = SearchBox.Text ~= ""
